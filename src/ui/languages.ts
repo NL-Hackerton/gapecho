@@ -1,0 +1,20 @@
+/** Languages offered for explaining. Anything other than English uses the multilingual model. */
+export const LANGUAGES: { tag: string; name: string }[] = [
+  { tag: 'en-US', name: 'English' },
+  { tag: 'es-ES', name: 'Español' },
+  { tag: 'fr-FR', name: 'Français' },
+  { tag: 'de-DE', name: 'Deutsch' },
+  { tag: 'pt-BR', name: 'Português' },
+  { tag: 'it-IT', name: 'Italiano' },
+  { tag: 'zh-CN', name: '中文' },
+  { tag: 'ja-JP', name: '日本語' },
+  { tag: 'ko-KR', name: '한국어' },
+  { tag: 'hi-IN', name: 'हिन्दी' },
+  { tag: 'ar-SA', name: 'العربية' },
+  { tag: 'vi-VN', name: 'Tiếng Việt' },
+  { tag: 'id-ID', name: 'Bahasa Indonesia' },
+  { tag: 'tr-TR', name: 'Türkçe' },
+  { tag: 'ru-RU', name: 'Русский' },
+  { tag: 'pl-PL', name: 'Polski' },
+  { tag: 'uk-UA', name: 'Українська' },
+];
