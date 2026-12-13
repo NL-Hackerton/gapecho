@@ -3,6 +3,7 @@
 **Feeling like you know it is not the same as knowing it.** Gapecho is an explain-back coach for students. Paste your notes, guess how many ideas you could explain, then hide the notes and explain the topic out loud or in writing, in any of 50+ languages. Gapecho compares your explanation with your notes using an AI model that runs inside your browser, marks every idea as *explained*, *partly explained* or *not explained yet* with the sentence it matched, asks a follow-up question for each gap, and schedules the gaps for spaced review.
 
 - Live demo: https://gapecho.vercel.app
+- Demo video (1:36): https://youtu.be/qe2ccsb4bhs
 - Built for [Ryze Hacks 2026](https://ryzehacks.devpost.com/) (tracks: AI in Education, Accessible Education)
 
 ## Why
