@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "node --test tests/",
     "calibrate": "node scripts/calibrate.ts",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "postbuild": "node -e \"for (const f of require('fs').readdirSync('dist/assets')) if (/asyncify.*\\.wasm$/.test(f)) require('fs').rmSync('dist/assets/'+f)\""
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",

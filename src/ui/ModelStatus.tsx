@@ -36,7 +36,7 @@ export function ModelProgress({ model }: { model: ModelKey }) {
   return (
     <div role="status" aria-live="polite">
       <p className="hint">
-        Downloading the on-device AI model once ({info.downloadMb} MB){pct ? `: ${pct}%` : '…'} You can keep going meanwhile.
+        Downloading the on-device AI model once ({info.downloadMb} MB){pct ? `: ${pct}%.` : '…'} You can keep going meanwhile.
       </p>
       <div className="progress" aria-hidden="true">
         <div style={{ width: `${pct}%` }} />

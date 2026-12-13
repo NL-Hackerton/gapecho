@@ -147,12 +147,12 @@ export function followUp(result: UnitResult, all: UnitResult[]): string {
   const pair = missing.length > 1 ? `${missing[0]} and ${missing[1]}` : focus;
   const neighbour = all.find((r) => r.unit.id !== unit.id && r.unit.section === unit.section && r.coverage === 'covered');
   const anchor = neighbour?.unit.terms[0];
-  const where = unit.section ? ` in "${unit.section}"` : '';
+  const topic = unit.section ? `"${unit.section}"` : 'this topic';
   if (coverage === 'partial') {
-    if (focus && termsHit.length) return `You mentioned ${termsHit[0]}. What exactly does ${focus} have to do with it${where}?`;
+    if (focus && termsHit.length) return `You mentioned ${termsHit[0]}. What exactly does ${focus} have to do with it?`;
     return focus ? `You're close. Explain ${focus} again in your own words, with one concrete detail.` : `You're close. Add one concrete detail to this idea.`;
   }
-  if (focus && anchor && anchor !== focus) return `You explained ${anchor}. How do ${pair} fit in${where}?`;
-  if (focus) return `What do you remember about ${pair}${where}?`;
-  return `There is an idea${where} you skipped. What else belongs here?`;
+  if (focus && anchor && anchor !== focus) return `You explained ${anchor}. How ${missing.length > 1 ? 'do' : 'does'} ${pair} fit into ${topic}?`;
+  if (focus) return `What do you remember about ${pair} in ${topic}?`;
+  return `There is an idea in ${topic} you skipped. What else belongs here?`;
 }
