@@ -14,7 +14,7 @@ export interface ModelInfo {
 }
 
 export const MODELS: Record<ModelKey, ModelInfo> = {
-  // 31/35 idea units labelled correctly on the English calibration set.
+  // Fitting set: 31/35 idea units correct; held-out set (scripts/holdout-set.ts): 20/25.
   en: {
     key: 'en',
     id: 'Xenova/all-MiniLM-L6-v2',
@@ -23,7 +23,7 @@ export const MODELS: Record<ModelKey, ModelInfo> = {
     thresholds: { covered: 0.64, partial: 0.53 },
     selfHosted: true,
   },
-  // 38/45 idea units labelled correctly on the full set, including Spanish explanations of English notes.
+  // Fitting set: 37/45 idea units correct (incl. Spanish explanations of English notes); held-out set: 32/33.
   multi: {
     key: 'multi',
     id: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2',

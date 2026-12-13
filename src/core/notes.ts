@@ -96,44 +96,79 @@ export function contentWords(text: string): string[] {
   return tokenize(text).filter((w) => w.length > 2 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
 }
 
-/** Lower-cased words that compromise tags as nouns (pronouns excluded). English only. */
-function nouns(text: string): Set<string> {
-  const out = new Set<string>();
-  for (const t of nlp(text).terms().json() as { terms: { normal: string; tags: string[] }[] }[]) {
-    const term = t.terms[0];
-    if (term.tags.includes('Noun') && !term.tags.includes('Pronoun')) out.add(term.normal);
+/** Common verbs the tagger often mislabels as nouns in note-style text ("when the price rises"). */
+const VERBS = new Set(
+  'rise fall equal react turn split build change increase decrease cause lead show form create produce move send give become keep allow need take release retransmit say store use reach drop grow'
+    .split(' ')
+    .flatMap((b) => [b, `${b}s`, `${b}es`, `${b}ed`, `${b}d`, `${b}ing`, b.endsWith('e') ? `${b.slice(0, -1)}ing` : b]),
+);
+
+interface TaggedTerm {
+  text: string;
+  normal: string;
+  tags: string[];
+  pre: string;
+  post: string;
+}
+
+/**
+ * Noun phrases as runs of adjectives/nouns ending in a noun ("light intensity",
+ * "carbon dioxide concentration", "ATP"), at most three words, split at
+ * punctuation. English only; uses compromise's part-of-speech tags.
+ */
+function nounPhrases(text: string): string[] {
+  const out: string[] = [];
+  let run: TaggedTerm[] = [];
+  const flush = () => {
+    while (run.length && !run[run.length - 1].tags.includes('Noun')) run.pop();
+    const words = run.slice(-3).filter((t) => !STOPWORDS.has(t.normal) && !VERBS.has(t.normal));
+    if (words.length) out.push(words.map((t) => t.text).join(' '));
+    run = [];
+  };
+  for (const sentence of nlp(text).json() as { terms: TaggedTerm[] }[]) {
+    for (const t of sentence.terms) {
+      const usable =
+        (t.tags.includes('Noun') || t.tags.includes('Adjective')) && !['Pronoun', 'Determiner', 'Verb', 'PresentTense', 'PastTense', 'Infinitive'].some((tag) => t.tags.includes(tag));
+      // Halves of hyphenated words ("by-product", "five-carbon") are not phrases on their own.
+      const hyphenated = t.pre.includes('-') || t.post.includes('-');
+      if (usable && !hyphenated) run.push(t);
+      else flush();
+      if (/[,.;:()]/.test(t.post)) flush();
+    }
+    flush();
   }
   return out;
 }
 
 /**
- * Picks up to `max` salient terms per unit with TF-IDF across units, preferring
- * nouns (they make answerable follow-up questions) and capitalised or
- * technical-looking words.
+ * Picks up to `max` salient terms per unit with TF-IDF across units. In English
+ * the candidates are noun phrases, so follow-up questions name things a student
+ * can explain ("light intensity", not "directly"); other languages use words.
  */
 function extractTerms(units: string[], locale: string, max = 4): string[][] {
   const docs = units.map((u) => contentWords(u));
   const df = new Map<string, number>();
   for (const words of docs) for (const w of new Set(words.map(stem))) df.set(w, (df.get(w) ?? 0) + 1);
   const n = units.length;
+  const idf = (w: string) => Math.log(1 + n / (df.get(stem(w)) ?? 1));
   const english = locale.startsWith('en');
   return docs.map((words, i) => {
     const original = units[i];
-    const nounSet = english ? nouns(original) : null;
-    const scores = new Map<string, { score: number; surface: string }>();
-    for (const w of words) {
-      const pos = nounSet ? (nounSet.has(w) ? 1.6 : 0.4) : 1;
-      const s = stem(w);
-      const idf = Math.log(1 + n / (df.get(s) ?? 1));
-      // Surface form as written in the notes keeps acronyms and names readable (ATP, RuBisCO).
-      const surface = original.match(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu'))?.[0] ?? w;
-      const caps = surface !== w ? 1.3 : 1;
-      const len = w.length >= 7 ? 1.2 : 1;
-      const prev = scores.get(s);
-      const score = (prev?.score ?? 0) + idf * caps * len * pos;
-      scores.set(s, { score, surface: prev?.surface ?? surface });
-    }
-    return [...scores.values()]
+    const phrases = english ? nounPhrases(original) : [];
+    const candidates = new Map<string, { score: number; surface: string }>();
+    const add = (surface: string) => {
+      const parts = contentWords(surface);
+      if (!parts.length) return;
+      const key = parts.map(stem).join(' ');
+      // Capitalised or acronym forms (ATP, RuBisCO) and longer technical words rank higher.
+      const caps = /\p{Lu}/u.test(surface.replace(/^\p{Lu}(?=\p{Ll})/u, '')) ? 1.3 : 1;
+      const score = (parts.reduce((s, w) => s + idf(w) * (w.length >= 7 ? 1.2 : 1), 0) / Math.sqrt(parts.length)) * caps;
+      if (!candidates.has(key) || candidates.get(key)!.score < score) candidates.set(key, { score, surface });
+    };
+    if (phrases.length) for (const p of phrases) add(p);
+    else
+      for (const w of words) add(original.match(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu'))?.[0] ?? w);
+    return [...candidates.values()]
       .sort((a, b) => b.score - a.score)
       .slice(0, max)
       .map((x) => x.surface);

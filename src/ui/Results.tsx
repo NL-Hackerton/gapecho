@@ -184,8 +184,8 @@ export function Results({ title, analysis, method, predicted, previousScore, nex
       </div>
       {nextReview && (
         <p className="hint">
-          Saved. Gapecho will bring the gaps back on {nextReview.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} (spaced
-          review).
+          Saved. Next spaced review: {nextReview.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+          {gaps.length ? ', starting with the gaps.' : '.'}
         </p>
       )}
 

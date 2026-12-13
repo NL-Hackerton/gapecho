@@ -101,7 +101,8 @@ export const KEYWORD_THRESHOLDS: Thresholds = { covered: 0.4, partial: 0.22 };
 function termEvidence(unit: IdeaUnit, explanationStems: Set<string>) {
   const termsHit: string[] = [];
   const termsMissed: string[] = [];
-  for (const t of unit.terms) (explanationStems.has(stem(t)) ? termsHit : termsMissed).push(t);
+  // A phrase counts as used when every content word of it was used (in any order).
+  for (const t of unit.terms) (contentWords(t).every((w) => explanationStems.has(stem(w))) ? termsHit : termsMissed).push(t);
   return { termsHit, termsMissed };
 }
 
