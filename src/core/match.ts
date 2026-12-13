@@ -169,6 +169,6 @@ export function followUp(result: UnitResult, all: UnitResult[]): string {
     return focus ? `You're close. Explain ${focus} again in your own words, with one concrete detail.` : `You're close. Add one concrete detail to this idea.`;
   }
   if (focus && anchor && anchor !== focus) return `You explained ${anchor}. Where does ${focus} come in?`;
-  if (focus) return `Your notes on ${topic} also mention ${focus}. What do you remember about it?`;
+  if (focus) return `Your notes on ${topic} mention ${focus}. What do you remember about it?`;
   return `There is an idea in ${topic} you skipped. What else belongs here?`;
 }
