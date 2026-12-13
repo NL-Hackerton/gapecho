@@ -143,8 +143,8 @@ export default function App() {
               ))}
             </ol>
           )}
-          <button onClick={() => setSettingsOpen(true)} aria-haspopup="dialog">
-            <GearIcon /> Reading &amp; display
+          <button onClick={() => setSettingsOpen(true)} aria-haspopup="dialog" aria-label="Reading and display settings">
+            <GearIcon /> <span className="settings-label">Reading &amp; display</span>
           </button>
         </header>
 

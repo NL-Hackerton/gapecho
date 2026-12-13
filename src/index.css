@@ -85,6 +85,10 @@ a {
   border-radius: 6px;
 }
 
+main:focus {
+  outline: none;
+}
+
 .skip {
   position: absolute;
   left: -999px;
@@ -196,7 +200,8 @@ p.lead {
   .grid2 {
     grid-template-columns: 1fr;
   }
-  .steps {
+  .steps,
+  .settings-label {
     display: none;
   }
   h1 {
