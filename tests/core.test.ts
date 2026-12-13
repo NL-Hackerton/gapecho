@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseNotes, stem } from '../src/core/notes.ts';
-import { analyze, followUp, mergeAnalysis, pickUnits } from '../src/core/match.ts';
+import { analyze, followUp, keywordVectors, KEYWORD_THRESHOLDS, mergeAnalysis, pickUnits } from '../src/core/match.ts';
 import { dueUnits, nextDue, recordAttempt, reviveCards } from '../src/core/review.ts';
 
 const NOTES = `# Cells
@@ -111,4 +111,23 @@ test('a gaps-only round updates only the gap ideas and keeps earlier evidence', 
   const due = pickUnits(second, new Set([2]));
   assert.equal(due.units.length, 1);
   assert.equal(due.score, 100);
+});
+
+test('keyword fallback still separates a matching sentence from an unrelated one', () => {
+  const units = parseNotes(NOTES);
+  const sentences = ['Diffusion moves particles from high to low concentration.', 'I had pizza for lunch.'];
+  const vecs = keywordVectors([...units.map((u) => u.text), ...sentences]);
+  const a = analyze(units, vecs.slice(0, units.length), sentences, vecs.slice(units.length), KEYWORD_THRESHOLDS);
+  assert.deepEqual(a.units.map((u) => u.coverage), ['missed', 'covered', 'missed']);
+  assert.equal(a.sentences[1].unitId, -1);
+});
+
+test('reviveCards skips damaged entries instead of failing', () => {
+  const store = reviveCards({
+    good: { deckId: 'd', unitText: 'x', card: { due: '2026-12-15T00:00:00.000Z' } },
+    noCard: { deckId: 'd', unitText: 'y' },
+    badDate: { deckId: 'd', unitText: 'z', card: { due: 'not a date' } },
+  });
+  assert.deepEqual(Object.keys(store), ['good']);
+  assert.ok(store.good.card.due instanceof Date);
 });
