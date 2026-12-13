@@ -160,17 +160,15 @@ export function analyze(
  */
 export function followUp(result: UnitResult, all: UnitResult[]): string {
   const { unit, coverage, termsMissed, termsHit } = result;
-  const missing = termsMissed.length ? termsMissed : unit.terms;
-  const focus = missing[0];
-  const pair = missing.length > 1 ? `${missing[0]} and ${missing[1]}` : focus;
+  const focus = (termsMissed.length ? termsMissed : unit.terms)[0];
   const neighbour = all.find((r) => r.unit.id !== unit.id && r.unit.section === unit.section && r.coverage === 'covered');
   const anchor = neighbour?.unit.terms[0];
-  const topic = unit.section ? `"${unit.section}"` : 'this topic';
+  const topic = unit.section ? `the ${unit.section} part` : 'this topic';
   if (coverage === 'partial') {
     if (focus && termsHit.length) return `You mentioned ${termsHit[0]}. What exactly does ${focus} have to do with it?`;
     return focus ? `You're close. Explain ${focus} again in your own words, with one concrete detail.` : `You're close. Add one concrete detail to this idea.`;
   }
-  if (focus && anchor && anchor !== focus) return `You explained ${anchor}. How ${missing.length > 1 ? 'do' : 'does'} ${pair} fit into ${topic}?`;
-  if (focus) return `What do you remember about ${pair} in ${topic}?`;
+  if (focus && anchor && anchor !== focus) return `You explained ${anchor}. Where does ${focus} come in?`;
+  if (focus) return `Your notes on ${topic} also mention ${focus}. What do you remember about it?`;
   return `There is an idea in ${topic} you skipped. What else belongs here?`;
 }

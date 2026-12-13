@@ -52,4 +52,42 @@ When the network is congested TCP slows down, starting with slow start.`,
 가격이 균형보다 높으면 초과 공급이 생기고 낮으면 부족이 생긴다.`,
     labels: [C, C, M, M, M, C, M, M],
   },
+  {
+    sample: 'tcp',
+    name: 'handshake-and-flow',
+    lang: 'en',
+    explanation: `Before sending data, the two computers do a three-step handshake with SYN, then SYN-ACK, then ACK.
+During that handshake both sides choose a starting sequence number.
+The receiver tells the sender how much room it has, so a fast computer can't overwhelm a slow one.`,
+    labels: [M, C, C, M, M, C, M],
+  },
+  {
+    sample: 'photosynthesis',
+    name: 'light-reactions-only',
+    lang: 'en',
+    explanation: `In the thylakoid membranes, chlorophyll captures mostly red and blue light.
+Water is split there and oxygen is released.
+The energy ends up in ATP and NADPH.`,
+    labels: [M, P, C, C, C, C, M, M, M, M],
+  },
+  {
+    sample: 'supply-demand',
+    name: 'misconception',
+    lang: 'en',
+    // The second sentence is wrong (supply rises with price). A similarity matcher
+    // is expected to credit it; this item documents that known limitation.
+    explanation: `When the price of something rises, people buy less of it.
+When the price rises, producers want to supply less.
+Equilibrium is where the quantity supplied equals the quantity demanded.`,
+    labels: [C, M, C, M, M, M, M, M],
+  },
+  {
+    sample: 'tcp',
+    name: 'german',
+    lang: 'de',
+    explanation: `TCP liefert Anwendungen einen zuverlässigen, geordneten Bytestrom.
+Wenn keine Bestätigung rechtzeitig ankommt, sendet der Sender das Segment erneut.
+Bei Überlastung des Netzes verringert TCP die Senderate, zum Beispiel mit Slow Start.`,
+    labels: [C, M, M, M, C, M, C],
+  },
 ];

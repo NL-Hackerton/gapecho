@@ -156,7 +156,10 @@ function extractTerms(units: string[], locale: string, max = 4): string[][] {
     const original = units[i];
     const phrases = english ? nounPhrases(original) : [];
     const candidates = new Map<string, { score: number; surface: string }>();
-    const add = (surface: string) => {
+    const add = (raw: string) => {
+      // The tagger splits hyphenated words: "five-carbon sugar" arrives as "carbon sugar",
+      // "by-product" as "product". Drop the dangling half.
+      const surface = original.includes(`-${raw}`) ? raw.split(' ').slice(1).join(' ') : raw;
       const parts = contentWords(surface);
       if (!parts.length) return;
       const key = parts.map(stem).join(' ');
