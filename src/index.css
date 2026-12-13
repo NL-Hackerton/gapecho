@@ -574,3 +574,16 @@ footer.foot {
 .tangents li {
   margin-bottom: 4px;
 }
+
+details.explained {
+  margin-top: 12px;
+}
+details.explained summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 10px 0;
+  min-height: 44px;
+}
+details.explained .units {
+  margin-top: 6px;
+}

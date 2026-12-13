@@ -9,6 +9,8 @@ export interface UnitResult {
   similarity: number;
   /** Index of the explanation sentence that matched best, or -1. */
   bestSentence: number;
+  /** Text of that sentence, kept so results stay correct after merging rounds. */
+  evidence: string | null;
   /** Key terms of the unit the student used (stem match). */
   termsHit: string[];
   /** Key terms of the unit the student did not use. */
@@ -60,11 +62,20 @@ function tally(units: UnitResult[]): Pick<Analysis, 'counts' | 'score'> {
   return { counts, score };
 }
 
-/** Applies a gaps-only round on top of the full analysis it followed. */
-export function mergeAnalysis(base: Analysis, update: Analysis): Analysis {
+/**
+ * Applies a gaps-only round on top of the analysis it followed: only the ideas
+ * in `ids` take the new verdict; every other idea keeps its earlier verdict.
+ */
+export function mergeAnalysis(base: Analysis, update: Analysis, ids: ReadonlySet<number>): Analysis {
   const byId = new Map(update.units.map((u) => [u.unit.id, u]));
-  const units = base.units.map((u) => byId.get(u.unit.id) ?? u);
+  const units = base.units.map((u) => (ids.has(u.unit.id) ? (byId.get(u.unit.id) ?? u) : u));
   return { units, sentences: update.sentences, ...tally(units) };
+}
+
+/** Restricts an analysis to some ideas (a review of due ideas only). */
+export function pickUnits(analysis: Analysis, ids: ReadonlySet<number>): Analysis {
+  const units = analysis.units.filter((u) => ids.has(u.unit.id));
+  return { units, sentences: analysis.sentences, ...tally(units) };
 }
 
 /**
@@ -78,7 +89,9 @@ export function keywordVectors(texts: string[]): number[][] {
   return bags.map((bag) => {
     const v = new Array<number>(vocab.size).fill(0);
     for (const w of bag) v[vocab.get(w)!] += 1;
-    const norm = Math.hypot(...v) || 1;
+    let sq = 0;
+    for (const x of v) sq += x * x;
+    const norm = Math.sqrt(sq) || 1;
     return v.map((x) => x / norm);
   });
 }
@@ -107,7 +120,11 @@ export function analyze(
 ): Analysis {
   const explanationStems = new Set(sentences.flatMap((s) => contentWords(s).map(stem)));
   const sim = unitVectors.map((u) => sentenceVectors.map((s) => dot(u, s)));
-  const sentenceBest = sentenceVectors.map((_, j) => Math.max(0, ...sim.map((row) => row[j])));
+  const sentenceBest = sentenceVectors.map((_, j) => {
+    let m = 0;
+    for (const row of sim) if (row[j] > m) m = row[j];
+    return m;
+  });
 
   const unitResults: UnitResult[] = units.map((unit, i) => {
     let best = 0;
@@ -124,7 +141,7 @@ export function analyze(
     const similarity = Math.min(1, best + 0.06 * termRatio);
     const coverage: Coverage =
       similarity >= thresholds.covered ? 'covered' : similarity >= thresholds.partial ? 'partial' : 'missed';
-    return { unit, coverage, similarity, bestSentence, termsHit, termsMissed };
+    return { unit, coverage, similarity, bestSentence, evidence: bestSentence >= 0 ? sentences[bestSentence] : null, termsHit, termsMissed };
   });
 
   const sentenceResults: SentenceResult[] = sentences.map((text, j) => {

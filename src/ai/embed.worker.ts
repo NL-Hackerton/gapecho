@@ -35,8 +35,8 @@ function load(model: ModelKey): Promise<FeatureExtractionPipeline> {
   let p = pipelines.get(model);
   if (!p) {
     const info = MODELS[model];
-    // Hub models must not be looked up on this site first: a missing file would cost a round trip.
-    env.allowLocalModels = info.selfHosted;
+    // env is global to the worker, so it is not toggled per model: a Hub-only
+    // model first gets a fast 404 from this site, then loads from the Hub.
     const files = new Map<string, { loaded: number; total: number }>();
     p = pipeline('feature-extraction', info.id, {
       dtype: 'q8',
@@ -74,8 +74,13 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   }
   try {
     const extractor = await load(msg.model);
-    const output = await extractor(msg.texts, { pooling: 'mean', normalize: true });
-    post({ type: 'vectors', id: msg.id, vectors: output.tolist() as number[][] });
+    // Small batches keep memory flat for long notes (attention cost grows with batch x length).
+    const vectors: number[][] = [];
+    for (let i = 0; i < msg.texts.length; i += 32) {
+      const output = await extractor(msg.texts.slice(i, i + 32), { pooling: 'mean', normalize: true });
+      vectors.push(...(output.tolist() as number[][]));
+    }
+    post({ type: 'vectors', id: msg.id, vectors });
   } catch (err) {
     post({ type: 'error', id: msg.id, message: String(err) });
   }

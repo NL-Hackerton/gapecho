@@ -19,8 +19,18 @@ class Embedder {
 
   private get w(): Worker {
     if (!this.worker) {
-      this.worker = new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' });
-      this.worker.onmessage = (e: MessageEvent<WorkerResponse>) => this.handle(e.data);
+      const worker = new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<WorkerResponse>) => this.handle(e.data);
+      // A crashed worker (startup failure, out of memory) must not leave checks waiting forever.
+      worker.onerror = (e) => {
+        const message = e.message || 'The AI worker stopped.';
+        for (const p of this.pending.values()) p.reject(new Error(message));
+        this.pending.clear();
+        worker.terminate();
+        this.worker = null;
+        for (const m of ['en', 'multi'] as const) if (this.status[m].state !== 'idle') this.setStatus(m, { state: 'error', message });
+      };
+      this.worker = worker;
     }
     return this.worker;
   }
@@ -64,11 +74,27 @@ class Embedder {
     }
   }
 
-  embed(model: ModelKey, texts: string[]): Promise<number[][]> {
+  /**
+   * Embeds texts with the given model. Rejects after `timeoutMs` (the caller then
+   * falls back to key-word matching) so a stalled download never blocks a check.
+   */
+  embed(model: ModelKey, texts: string[], timeoutMs = 90_000): Promise<number[][]> {
     if (!texts.length) return Promise.resolve([]);
     const id = this.nextId++;
     const { promise, resolve, reject } = Promise.withResolvers<number[][]>();
-    this.pending.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      if (this.pending.delete(id)) reject(new Error('The AI model took too long to answer.'));
+    }, timeoutMs);
+    this.pending.set(id, {
+      resolve: (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      reject: (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    });
     this.w.postMessage({ type: 'embed', id, model, texts } satisfies WorkerRequest);
     return promise;
   }

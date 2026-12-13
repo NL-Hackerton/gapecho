@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseNotes, stem } from '../src/core/notes.ts';
-import { analyze, followUp } from '../src/core/match.ts';
+import { analyze, followUp, mergeAnalysis, pickUnits } from '../src/core/match.ts';
 import { dueUnits, nextDue, recordAttempt, reviveCards } from '../src/core/review.ts';
 
 const NOTES = `# Cells
@@ -90,4 +90,25 @@ test('review schedule: missed ideas come back before explained ones', () => {
   assert.ok(store[`deck::${units[0].text}`].card.due > store[`deck::${units[2].text}`].card.due);
   const revived = reviveCards(JSON.parse(JSON.stringify(store)));
   assert.deepEqual(dueUnits(revived, 'deck', tomorrow), due);
+});
+
+test('a gaps-only round updates only the gap ideas and keeps earlier evidence', () => {
+  const units = parseNotes(NOTES);
+  const T = { covered: 0.62, partial: 0.51 };
+  const vecs = [axis(0), axis(1), axis(2)];
+  const first = analyze(units, vecs, ['Mitochondria release energy.'], [axis(0)], T);
+  assert.deepEqual(first.units.map((u) => u.coverage), ['covered', 'missed', 'missed']);
+  // Second round explains idea 2 and repeats idea 0; only ideas 1 and 2 were asked for.
+  const second = analyze(units, vecs, ['Active transport uses ATP.', 'Mitochondria again.'], [axis(2), axis(0)], T);
+  const merged = mergeAnalysis(first, second, new Set([1, 2]));
+  assert.deepEqual(merged.units.map((u) => u.coverage), ['covered', 'missed', 'covered']);
+  assert.equal(merged.units[0].evidence, 'Mitochondria release energy.', 'idea 0 keeps its first-round quote');
+  assert.equal(merged.units[2].evidence, 'Active transport uses ATP.');
+  assert.equal(merged.score, 67);
+  // Repeating an already explained idea is not reported as outside the notes.
+  assert.ok(merged.sentences.every((s) => s.unitId !== -1));
+
+  const due = pickUnits(second, new Set([2]));
+  assert.equal(due.units.length, 1);
+  assert.equal(due.score, 100);
 });

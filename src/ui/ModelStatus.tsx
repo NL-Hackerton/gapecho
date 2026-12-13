@@ -34,13 +34,17 @@ export function ModelProgress({ model }: { model: ModelKey }) {
   if (status.state === 'idle') return null;
   const pct = status.total ? Math.round((status.loaded / status.total) * 100) : 0;
   return (
-    <div role="status" aria-live="polite">
+    <div>
       <p className="hint">
         Downloading the on-device AI model once ({info.downloadMb} MB){pct ? `: ${pct}%.` : '…'} You can keep going meanwhile.
       </p>
-      <div className="progress" aria-hidden="true">
+      <div className="progress" role="progressbar" aria-label="AI model download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
         <div style={{ width: `${pct}%` }} />
       </div>
+      {/* Announce only quarter milestones so screen readers are not flooded. */}
+      <p className="sr-only" role="status">
+        AI model download {Math.floor(pct / 25) * 25} percent
+      </p>
     </div>
   );
 }

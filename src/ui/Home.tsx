@@ -13,6 +13,9 @@ interface Props {
   onDelete: (deckId: string) => void;
 }
 
+/** Keeps one check under a few seconds on a laptop and inside localStorage limits. */
+const MAX_NOTES = 20_000;
+
 function guessTitle(notes: string): string {
   const first = notes.split('\n').find((l) => l.trim()) ?? 'My notes';
   return first.replace(/^#+\s*/, '').trim().slice(0, 60) || 'My notes';
@@ -36,7 +39,8 @@ export function Home({ decks, cards, onCreate, onOpen, onReview, onDelete }: Pro
     setBusy(true);
     try {
       const text = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf') ? await pdfToText(file) : await file.text();
-      setNotes(text.slice(0, 20_000));
+      if (text.length > MAX_NOTES) setError(`Only the first ${MAX_NOTES.toLocaleString('en-US')} characters were kept. Split long material into several sets of notes.`);
+      setNotes(text.slice(0, MAX_NOTES));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -82,7 +86,7 @@ export function Home({ decks, cards, onCreate, onOpen, onReview, onDelete }: Pro
           <ul className="decks">
             {decks.map((d) => {
               const due = dueUnits(cards, d.id, now);
-              const last = d.attempts.at(-1);
+              const last = d.attempts.filter((a) => !a.gapsOnly).at(-1);
               const guesses = d.attempts.filter((a) => a.predicted !== null).slice(-4);
               return (
                 <li key={d.id} className="card deck">
@@ -128,7 +132,8 @@ export function Home({ decks, cards, onCreate, onOpen, onReview, onDelete }: Pro
           <textarea
             id="notes"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => setNotes(e.target.value.slice(0, MAX_NOTES))}
+            maxLength={MAX_NOTES}
             placeholder={'# Topic\nOne idea per line or bullet works best.\n- First key idea…\n- Second key idea…'}
             aria-describedby="notes-hint"
           />
@@ -147,6 +152,8 @@ export function Home({ decks, cards, onCreate, onOpen, onReview, onDelete }: Pro
                 type="file"
                 accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
                 className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
                 id="file"
                 onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
               />

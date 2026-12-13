@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { followUp, type Analysis, type Coverage, type UnitResult } from '../core/match.ts';
 import { canSpeak, speak } from '../io/speech.ts';
 import { SpeakerIcon, VerdictIcon } from './icons.tsx';
@@ -47,8 +47,8 @@ function Ring({ value, total }: { value: number; total: number }) {
   );
 }
 
-function UnitCard({ r, all, sentences }: { r: UnitResult; all: UnitResult[]; sentences: Analysis['sentences'] }) {
-  const evidence = r.bestSentence >= 0 && r.coverage !== 'missed' ? sentences[r.bestSentence]?.text : null;
+function UnitCard({ r, all }: { r: UnitResult; all: UnitResult[] }) {
+  const evidence = r.coverage !== 'missed' ? r.evidence : null;
   return (
     <li className={`unit ${r.coverage}`}>
       <div className="row spread">
@@ -81,6 +81,7 @@ function UnitCard({ r, all, sentences }: { r: UnitResult; all: UnitResult[]; sen
 export function Results({ title, analysis, method, predicted, previousScore, nextReview, onRetryGaps, onDone }: Props) {
   const [reading, setReading] = useState(false);
   const [stop, setStop] = useState<(() => void) | null>(null);
+  useEffect(() => () => stop?.(), [stop]);
   const total = analysis.units.length;
   const explained = analysis.counts.covered;
   const gaps = analysis.units.filter((r) => r.coverage !== 'covered');
@@ -99,7 +100,12 @@ export function Results({ title, analysis, method, predicted, previousScore, nex
       speak(
         gaps.map((g) => g.unit.text),
         'en-US',
-        (i) => i < 0 && setReading(false),
+        (i) => {
+          if (i < 0) {
+            setReading(false);
+            setStop(null);
+          }
+        },
       ),
     );
   }
@@ -188,10 +194,26 @@ export function Results({ title, analysis, method, predicted, previousScore, nex
         “Explained” means your words matched this idea closely; it does not prove you understood it. The quote under each idea shows what it was matched to.
       </p>
       <ol className="units">
-        {sorted.map((r) => (
-          <UnitCard key={r.unit.id} r={r} all={analysis.units} sentences={analysis.sentences} />
-        ))}
+        {sorted
+          .filter((r) => r.coverage !== 'covered')
+          .map((r) => (
+            <UnitCard key={r.unit.id} r={r} all={analysis.units} />
+          ))}
       </ol>
+      {explained > 0 && (
+        <details className="explained" open={gaps.length === 0}>
+          <summary>
+            Show the {explained} {explained === 1 ? 'idea' : 'ideas'} you explained, with the words they matched
+          </summary>
+          <ol className="units">
+            {sorted
+              .filter((r) => r.coverage === 'covered')
+              .map((r) => (
+                <UnitCard key={r.unit.id} r={r} all={analysis.units} />
+              ))}
+          </ol>
+        </details>
+      )}
 
       {tangents.length > 0 && (
         <section aria-labelledby="tangents">

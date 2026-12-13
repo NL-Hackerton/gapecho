@@ -27,7 +27,12 @@ export function Prepare({ title, units, settings, onLanguage, onStart, onBack }:
       setStopReading(null);
       return;
     }
-    setStopReading(() => speak(units.map((u) => u.text), 'en-US', setReading));
+    setStopReading(() =>
+      speak(units.map((u) => u.text), 'en-US', (i) => {
+        setReading(i);
+        if (i < 0) setStopReading(null);
+      }),
+    );
   }
 
   return (

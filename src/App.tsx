@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { embedder } from './ai/embedder.ts';
 import { runAnalysis } from './ai/run.ts';
-import { followUp, mergeAnalysis, type Analysis, type UnitResult } from './core/match.ts';
+import { followUp, mergeAnalysis, pickUnits, type Analysis, type UnitResult } from './core/match.ts';
 import { parseNotes } from './core/notes.ts';
 import { nextDue, recordAttempt } from './core/review.ts';
 import { useCards, useDecks, useSettings } from './state/store.ts';
@@ -38,6 +38,17 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -49,7 +60,9 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    document.getElementById('main')?.focus({ preventScroll: true });
+    // Child views may already have focused their main control (Explain focuses the textarea).
+    const main = document.getElementById('main');
+    if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   }, [view.name]);
 
   const deck = 'deckId' in view ? decks.find((d) => d.id === view.deckId) : undefined;
@@ -73,7 +86,7 @@ export default function App() {
     const all = parseNotes(d.notes);
     const due = all.filter((u) => unitTexts.includes(u.text));
     // Without a fresh analysis, treat due ideas as gaps to build cue questions.
-    const asGaps: UnitResult[] = due.map((unit) => ({ unit, coverage: 'missed', similarity: 0, bestSentence: -1, termsHit: [], termsMissed: unit.terms }));
+    const asGaps: UnitResult[] = due.map((unit) => ({ unit, coverage: 'missed', similarity: 0, bestSentence: -1, evidence: null, termsHit: [], termsMissed: unit.terms }));
     embedder.load(settings.model);
     setSession({ deckId, predicted: null, full: null, shown: null, previousScore: null, method: 'semantic' });
     setView({ name: 'explain', deckId, gapIds: due.map((u) => u.id), cues: asGaps.map((g) => followUp(g, asGaps)) });
@@ -87,13 +100,16 @@ export default function App() {
 
   async function check(explanation: string) {
     if (view.name !== 'explain' || !deck || !session) return;
+    const startedFrom = view;
     setBusy(true);
     try {
-      const subset = view.gapIds ? units.filter((u) => view.gapIds!.includes(u.id)) : units;
-      const { analysis, method } = await runAnalysis(subset, explanation, settings.model, settings.speechLang);
+      // Always match against every idea, so a repeated idea is not reported as "not in your notes".
+      const { analysis, method } = await runAnalysis(units, explanation, settings.model, settings.speechLang);
       const now = new Date();
-      const shown = view.gapIds && session.full ? mergeAnalysis(session.full, analysis) : analysis;
-      setCards((c) => recordAttempt(c, deck.id, analysis.units, now));
+      const gapIds = startedFrom.gapIds ? new Set(startedFrom.gapIds) : null;
+      const tested = gapIds ? analysis.units.filter((u) => gapIds.has(u.unit.id)) : analysis.units;
+      const shown = !gapIds ? analysis : session.full ? mergeAnalysis(session.full, analysis, gapIds) : pickUnits(analysis, gapIds);
+      setCards((c) => recordAttempt(c, deck.id, tested, now));
       setDecks((ds) =>
         ds.map((d) =>
           d.id === deck.id
@@ -101,7 +117,7 @@ export default function App() {
                 ...d,
                 attempts: [
                   ...d.attempts,
-                  { at: now.toISOString(), score: shown.score, counts: shown.counts, gapsOnly: Boolean(view.gapIds), predicted: view.gapIds ? null : session.predicted },
+                  { at: now.toISOString(), score: shown.score, counts: shown.counts, gapsOnly: Boolean(gapIds), predicted: gapIds ? null : session.predicted },
                 ],
               }
             : d,
@@ -109,13 +125,14 @@ export default function App() {
       );
       setSession({
         ...session,
-        full: view.gapIds ? (session.full ? shown : null) : analysis,
+        full: gapIds ? (session.full ? shown : null) : analysis,
         shown,
-        previousScore: view.gapIds && session.full ? session.full.score : null,
-        predicted: view.gapIds ? null : session.predicted,
+        previousScore: gapIds && session.full ? session.full.score : null,
+        predicted: gapIds ? null : session.predicted,
         method,
       });
-      setView({ name: 'results', deckId: deck.id });
+      // Only jump to results if the student is still waiting on this check.
+      setView((v) => (v === startedFrom ? { name: 'results', deckId: deck.id } : v));
     } finally {
       setBusy(false);
     }
@@ -143,6 +160,11 @@ export default function App() {
               ))}
             </ol>
           )}
+          {!online && (
+            <span className="badge calm" role="status">
+              Offline: checking still works
+            </span>
+          )}
           <button onClick={() => setSettingsOpen(true)} aria-haspopup="dialog" aria-label="Reading and display settings">
             <GearIcon /> <span className="settings-label">Reading &amp; display</span>
           </button>
@@ -156,7 +178,12 @@ export default function App() {
               onCreate={create}
               onOpen={startPrepare}
               onReview={review}
-              onDelete={(id) => setDecks((ds) => ds.filter((d) => d.id !== id))}
+              onDelete={(id) => {
+                const d = decks.find((x) => x.id === id);
+                if (!d || !confirm(`Delete "${d.title}" and its review history from this browser?`)) return;
+                setDecks((ds) => ds.filter((x) => x.id !== id));
+                setCards((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v.deckId !== id)));
+              }}
             />
           )}
           {view.name === 'prepare' && deck && (

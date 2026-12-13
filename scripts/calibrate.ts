@@ -1,6 +1,7 @@
 /**
  * Threshold calibration for the idea-unit matcher.
- * Run: node scripts/calibrate.ts [modelId] [lang-filter]
+ * Run: node scripts/calibrate.ts [modelId] [lang-filter | holdout]
+ * With `holdout`, only the held-out set is scored (English-only for the English model).
  * Prints the score per idea unit against the hand label, the accuracy of the
  * current thresholds, and the best thresholds on this set.
  */
@@ -10,16 +11,18 @@ import { analyze, type Coverage } from '../src/core/match.ts';
 import { MODELS } from '../src/ai/models.ts';
 import { SAMPLES } from '../src/core/samples.ts';
 import { CALIBRATION } from './calibration-set.ts';
+import { HOLDOUT } from './holdout-set.ts';
 
 const modelId = process.argv[2] ?? 'Xenova/all-MiniLM-L6-v2';
-const langFilter = process.argv[3];
+const holdout = process.argv[3] === 'holdout';
+const langFilter = holdout ? (modelId.includes('multilingual') ? undefined : 'en') : process.argv[3];
 const extractor = await pipeline('feature-extraction', modelId, { dtype: 'q8' });
 const embed = async (texts: string[]) => (await extractor(texts, { pooling: 'mean', normalize: true })).tolist() as number[][];
 
 let correct = 0;
 const confusion: Record<string, number> = {};
 const pairs: { score: number; expected: Coverage }[] = [];
-for (const item of CALIBRATION.filter((c) => !langFilter || c.lang === langFilter)) {
+for (const item of (holdout ? HOLDOUT : CALIBRATION).filter((c) => !langFilter || c.lang === langFilter)) {
   const sample = SAMPLES.find((s) => s.id === item.sample)!;
   const units = parseNotes(sample.notes);
   const sentences = splitSentences(item.explanation, item.lang);

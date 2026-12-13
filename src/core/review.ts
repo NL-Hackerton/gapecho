@@ -59,7 +59,9 @@ export function reviveCards(raw: unknown): CardStore {
   if (!raw || typeof raw !== 'object') return {};
   const out: CardStore = {};
   for (const [key, value] of Object.entries(raw as Record<string, ReviewCard>)) {
-    const card = value.card;
+    const card = value?.card;
+    // Skip damaged entries instead of failing the whole app on start.
+    if (!card || typeof value.deckId !== 'string' || Number.isNaN(new Date(card.due).getTime())) continue;
     out[key] = {
       ...value,
       card: { ...card, due: new Date(card.due), last_review: card.last_review ? new Date(card.last_review) : undefined },

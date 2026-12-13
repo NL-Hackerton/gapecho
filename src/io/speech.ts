@@ -56,12 +56,28 @@ export function listen(lang: string, onText: (finalText: string, interim: string
     onText(finalText.replace(/\.\s*\./g, '.'), interim);
   };
   rec.onerror = (e) => {
-    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    if (e.error === 'no-speech') return;
     stopped = true;
+    if (e.error === 'aborted') return;
     onError(e.error === 'not-allowed' ? 'Microphone permission was denied. You can type instead.' : `Speech recognition stopped (${e.error}). You can type instead.`);
   };
+  // Browsers end recognition after silence; restart a bounded number of times.
+  let restarts = 0;
   rec.onend = () => {
-    if (!stopped) rec.start();
+    if (stopped) return;
+    if (++restarts > 30) {
+      onError('Dictation stopped after a long pause. Press Talk to continue, or type.');
+      return;
+    }
+    setTimeout(() => {
+      if (stopped) return;
+      try {
+        rec.start();
+      } catch {
+        stopped = true;
+        onError('Dictation could not restart. Press Talk to continue, or type.');
+      }
+    }, 250);
   };
   rec.start();
   return {

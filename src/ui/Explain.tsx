@@ -50,7 +50,8 @@ export function Explain({ title, cues, speechLang, model, busy, onCheck, onCance
     setListening(l);
   }
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const combined = `${text} ${interim}`.trim();
+  const words = combined ? combined.split(/\s+/).length : 0;
   const language = LANGUAGES.find((l) => l.tag === speechLang)?.name ?? speechLang;
 
   return (
@@ -115,7 +116,7 @@ export function Explain({ title, cues, speechLang, model, busy, onCheck, onCance
             onClick={() => {
               listening?.stop();
               setListening(null);
-              onCheck(text);
+              onCheck(combined);
             }}
           >
             {busy ? 'Checking on your device…' : 'Check my explanation'}

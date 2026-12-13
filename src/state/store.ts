@@ -55,12 +55,21 @@ function read<T>(key: string, fallback: T): T {
 function usePersistent<T>(key: string, initial: () => T): [T, (v: T | ((prev: T) => T)) => void] {
   const [value, setValue] = useState<T>(initial);
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(value));
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Storage full or blocked (private mode): keep working in memory for this visit.
+    }
   }, [key, value]);
   return [value, setValue];
 }
 
-export const useDecks = () => usePersistent<Deck[]>(KEY.decks, () => read(KEY.decks, []));
+function isDeck(d: unknown): d is Deck {
+  if (typeof d !== 'object' || d === null) return false;
+  return 'id' in d && typeof d.id === 'string' && 'notes' in d && typeof d.notes === 'string' && 'attempts' in d && Array.isArray(d.attempts);
+}
+
+export const useDecks = () => usePersistent<Deck[]>(KEY.decks, () => read<unknown[]>(KEY.decks, []).filter(isDeck));
 export const useCards = () => usePersistent<CardStore>(KEY.cards, () => reviveCards(read(KEY.cards, {})));
 export const useSettings = () =>
   usePersistent<Settings>(KEY.settings, () => ({ ...DEFAULT_SETTINGS, ...read<Partial<Settings>>(KEY.settings, {}) }));
@@ -77,6 +86,7 @@ export function exportData(): string {
 export function importData(json: string) {
   const data = JSON.parse(json) as { app?: string; decks?: unknown; cards?: unknown; settings?: unknown };
   if (data.app !== 'gapecho') throw new Error('This file was not exported from this app.');
+  if (!Array.isArray(data.decks) || !data.decks.every(isDeck)) throw new Error('This file is damaged: the notes list is not valid.');
   localStorage.setItem(KEY.decks, JSON.stringify(data.decks ?? []));
   localStorage.setItem(KEY.cards, JSON.stringify(data.cards ?? {}));
   localStorage.setItem(KEY.settings, JSON.stringify(data.settings ?? {}));

@@ -103,6 +103,8 @@ export function SettingsDialog({ open, settings, onChange, onClose }: Props) {
           type="file"
           accept="application/json"
           className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           aria-label="Import data file"
           onChange={async (e) => {
             const f = e.target.files?.[0];
